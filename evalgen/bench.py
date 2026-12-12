@@ -38,10 +38,10 @@ def run(budget=200, reps=300, seed=0):
     weights = signal(conf[cand], outlier)
     truth = right.mean()
     rng = np.random.default_rng(seed)
-    out = {"logs": len(test), "near_duplicates_dropped": int(len(test) - len(cand)), "candidates": int(len(cand)),
+    out = {"logs": len(test), "near_duplicates_dropped": int(len(test) - len(cand)), "candidates": len(cand),
            "clusters": len(names), "outliers": int(outlier.sum()), "model_accuracy": float(truth),
            "failure_rate_outliers": float(1 - right[outlier].mean()), "failure_rate_clustered": float(1 - right[~outlier].mean()),
-           "intents": int(len(set(gold))), "budget": budget, "reps": reps, "strategies": {}}
+           "intents": len(set(gold)), "budget": budget, "reps": reps, "strategies": {}}
     for name in ("uniform", "stratified", "boosted"):
         rows = []
         for _ in range(reps):
@@ -49,7 +49,7 @@ def run(budget=200, reps=300, seed=0):
             rows.append({"n": len(idx), "failures": int((1 - right[idx]).sum()), "intents": len(set(gold[cand][idx])),
                          "clusters": len(set(labels[idx]) - {-1}), "error": estimate(right[idx], pi) - truth,
                          "naive_error": float(right[idx].mean() - truth)})
-        agg = lambda k: float(np.mean([r[k] for r in rows]))
+        agg = lambda k: float(np.mean([r[k] for r in rows]))  # noqa: B023 (used within this iteration)
         out["strategies"][name] = {"cases": agg("n"), "failures": agg("failures"), "intents": agg("intents"),
                                    "clusters": agg("clusters"),
                                    "rmse": float(np.sqrt(np.mean([r["error"] ** 2 for r in rows]))),
@@ -67,18 +67,18 @@ def run(budget=200, reps=300, seed=0):
 def bench():
     r = run()
     s = r["strategies"]
-    lines = [f"{r['logs']:,} logged messages; {r['near_duplicates_dropped']} near-duplicates dropped; {r['clusters']} clusters found "
+    lines = [(f"{r['logs']:,} logged messages; {r['near_duplicates_dropped']} near-duplicates dropped; {r['clusters']} clusters found "
              f"(largest: {'; '.join(r['cluster_names'][:5])}), {r['outliers']} outliers. The production model is right on "
              f"{100 * r['model_accuracy']:.1f}%. Failure rate among outliers {100 * r['failure_rate_outliers']:.1f}%, "
-             f"elsewhere {100 * r['failure_rate_clustered']:.1f}%.", "",
+             f"elsewhere {100 * r['failure_rate_clustered']:.1f}%."), "",
              f"Labelling budget {r['budget']} cases, {r['reps']} draws per strategy (means):", "",
-             "| Strategy | Cases | Model failures captured | Intents covered (of 77) | Clusters covered | "
-             "Accuracy estimate RMSE | Bias, weighted | Bias, unweighted mean |", "|---|---|---|---|---|---|---|---|"]
+             ("| Strategy | Cases | Model failures captured | Intents covered (of 77) | Clusters covered | "
+             "Accuracy estimate RMSE | Bias, weighted | Bias, unweighted mean |"), "|---|---|---|---|---|---|---|---|"]
     for name, v in s.items():
         lines.append(f"| {name} | {v['cases']:.0f} | {v['failures']:.1f} | {v['intents']:.1f} | {v['clusters']:.1f} | "
                      f"{100 * v['rmse']:.2f} pts | {100 * v['bias']:+.2f} pts | {100 * v['naive_bias']:+.2f} pts |")
-    lines += ["", f"A built set (boosted, version {r['version']}), first cases, with the gold label the labeller would add "
-              "(Banking77, CC BY 4.0):", "", "| Message | Production answer | Gold | Cluster | Confidence | Weight |",
+    lines += ["", (f"A built set (boosted, version {r['version']}), first cases, with the gold label the labeller would add "
+              "(Banking77, CC BY 4.0):"), "", "| Message | Production answer | Gold | Cluster | Confidence | Weight |",
               "|---|---|---|---|---|---|"]
     lines += [f"| {e['prompt']} | {e['production_answer']} | {e['gold']} | {e['cluster']} | {e['confidence']} | {e['weight']} |"
               for e in r["examples"]]

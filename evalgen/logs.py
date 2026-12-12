@@ -44,10 +44,10 @@ def redact(text):
     counts = {}
     for name, (pattern, token) in RULES.items():
         def swap(m):
-            if name == "card" and not luhn(re.sub(r"\D", "", m.group())):
+            if name == "card" and not luhn(re.sub(r"\D", "", m.group())):  # noqa: B023 (used within this iteration)
                 return m.group()
-            counts[name] = counts.get(name, 0) + 1
-            return token
+            counts[name] = counts.get(name, 0) + 1  # noqa: B023 (used within this iteration)
+            return token  # noqa: B023 (used within this iteration)
         text = pattern.sub(swap, text)
     return text, counts
 
